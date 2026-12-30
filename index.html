@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MAVENIA — Private Social Space</title>
+  <link rel="icon" type="image/png" href="assets/mavenia-logo.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/dist/umd/supabase.js"></script>
+  <style>
+    :root, [data-theme="dark"] {
+      --bg-root: #110617;
+      --bg-deep: #180920;
+      --bg-panel: #210d2c;
+      --bg-card: #281136;
+      --bg-elevated: #341845;
+      --border: #4f2863;
+      --border-soft: rgba(167, 139, 250, 0.16);
+      --primary: #ec2c7e;
+      --secondary: #7c3aed;
+      --accent-soft: rgba(236, 44, 126, 0.18);
+      --text-main: #fbf7fa;
+      --text-muted: #ccb5cf;
+      --text-subtle: #957da1;
+      --online: #34d399;
+      --hero-glow: radial-gradient(circle at 20% 0%, rgba(236, 44, 126, 0.22), transparent 45%),
+                   radial-gradient(circle at 85% 90%, rgba(124, 58, 237, 0.22), transparent 45%),
+                   #110617;
+    }
+    [data-theme="light"] {
+      --bg-root: #f4effa;
+      --bg-deep: #faf8fc;
+      --bg-panel: #ffffff;
+      --bg-card: #ffffff;
+      --bg-elevated: #f3eefa;
+      --border: #e3daf0;
+      --border-soft: rgba(124, 58, 237, 0.13);
+      --primary: #7c3aed;
+      --secondary: #0d9488;
+      --accent-soft: rgba(124, 58, 237, 0.12);
+      --text-main: #171026;
+      --text-muted: #5c5170;
+      --text-subtle: #7e7294;
+      --online: #0d9488;
+      --hero-glow: radial-gradient(circle at 15% 0%, rgba(124, 58, 237, 0.10), transparent 45%),
+                   radial-gradient(circle at 85% 90%, rgba(13, 148, 136, 0.10), transparent 45%),
+                   #f4effa;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; min-height: 100%;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--hero-glow); background-attachment: fixed; color: var(--text-main);
+    }
+    .card { background: var(--bg-card); border: 1px solid var(--border-soft); }
+    .panel { background: var(--bg-panel); border: 1px solid var(--border-soft); }
+    .btn-grad { background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%); color: #fff; }
+    .btn-grad:hover { opacity: 0.94; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-sm font-medium shadow-2xl pointer-events-none opacity-0 transition-opacity duration-200"
+       style="background: var(--bg-elevated); color: var(--text-main); border: 1px solid var(--border);"></div>
+
+  <!-- LOGIN GATE -->
+  <div id="authGate" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl p-7 shadow-2xl panel relative">
+      <button id="gateThemeBtn" type="button" class="absolute top-4 right-4 w-10 h-10 rounded-full flex items-center justify-center border"
+              style="background: var(--bg-elevated); border-color: var(--border-soft); color: var(--text-main);">
+        <i data-lucide="sun" class="w-4 h-4"></i>
+      </button>
+      <div class="flex flex-col items-center text-center">
+        <img src="assets/mavenia-logo.png" alt="MAVENIA" class="w-20 h-20 rounded-2xl object-cover shadow-lg mb-4" />
+        <h1 class="text-2xl font-extrabold tracking-wider">MAVENIA</h1>
+        <p class="text-sm mt-1" style="color: var(--text-muted);">Private Social Space for People Who Matter</p>
+      </div>
+
+      <div id="stepEmail" class="mt-6 space-y-3">
+        <label class="block text-xs uppercase tracking-wider font-semibold" style="color: var(--text-subtle);">Email OTP Sign In</label>
+        <input id="emailInput" type="email" placeholder="you@example.com"
+               class="w-full px-4 py-3 rounded-2xl text-sm outline-none border"
+               style="background: var(--bg-elevated); border-color: var(--border-soft); color: var(--text-main);" />
+        <button id="sendOtpBtn" type="button" class="w-full py-3 rounded-2xl text-sm font-bold btn-grad shadow">
+          Send Login OTP
+        </button>
+        <button id="previewBtn" type="button" class="w-full py-2.5 rounded-2xl text-xs font-semibold border"
+                style="border-color: var(--border); color: var(--text-muted);">
+          Explore Preview Mode (Without Sign In)
+        </button>
+      </div>
+
+      <div id="stepOtp" class="mt-6 space-y-3 hidden">
+        <p class="text-xs text-center" style="color: var(--text-muted);">
+          Enter the 6-digit code sent to <strong id="sentEmailLabel"></strong>
+        </p>
+        <input id="otpInput" type="text" inputmode="numeric" maxlength="6" placeholder="123456"
+               class="w-full px-4 py-3 rounded-2xl text-center tracking-[0.5em] text-lg font-bold outline-none border"
+               style="background: var(--bg-elevated); border-color: var(--border-soft); color: var(--text-main);" />
+        <button id="verifyOtpBtn" type="button" class="w-full py-3 rounded-2xl text-sm font-bold btn-grad shadow">
+          Verify &amp; Enter MAVENIA
+        </button>
+        <button id="backEmailBtn" type="button" class="w-full py-2 text-xs" style="color: var(--text-muted);">Change email</button>
+      </div>
+      <p id="authError" class="text-xs text-rose-400 text-center mt-3 hidden"></p>
+    </div>
+  </div>
+
+  <!-- MAIN LIVE SITE -->
+  <div id="siteShell" class="hidden flex-1 flex flex-col">
+    <header class="sticky top-0 z-40 h-16 px-4 flex items-center justify-between border-b backdrop-blur-md"
+            style="background: color-mix(in srgb, var(--bg-panel) 92%, transparent); border-color: var(--border-soft);">
+      <div class="flex items-center gap-2.5">
+        <img src="assets/mavenia-logo.png" alt="MAVENIA" class="w-9 h-9 rounded-xl object-cover shadow" />
+        <span class="text-lg font-extrabold tracking-wider">MAVENIA</span>
+        <span id="liveBadge" class="text-[11px] px-2.5 py-0.5 rounded-full font-semibold" style="background: var(--accent-soft); color: var(--primary);">Live</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="refreshBtn" type="button" title="Refresh Feed" class="w-9 h-9 rounded-full flex items-center justify-center border"
+                style="background: var(--bg-elevated); border-color: var(--border-soft); color: var(--text-main);">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+        </button>
+        <button id="navThemeBtn" type="button" title="Toggle Dark/Light" class="w-9 h-9 rounded-full flex items-center justify-center border"
+                style="background: var(--bg-elevated); border-color: var(--border-soft); color: var(--text-main);">
+          <i data-lucide="sun" class="w-4 h-4"></i>
+        </button>
+        <button id="signOutBtn" type="button" class="px-3.5 py-2 rounded-full text-xs font-semibold border"
+                style="border-color: var(--border); color: var(--text-muted);">
+          Sign Out
+        </button>
+      </div>
+    </header>
+
+    <main class="max-w-3xl w-full mx-auto px-3 sm:px-4 py-5 space-y-5">
+      <!-- Migration helper notice (shown only if tables not yet created) -->
+      <div id="sqlNotice" class="hidden card rounded-2xl p-4 text-xs border-amber-500/40 space-y-1">
+        <div class="font-bold text-amber-300">Database Setup Needed (1 Minute)</div>
+        <p style="color: var(--text-muted);">Run <code>supabase_social_migration.sql</code> once in Supabase SQL Editor to enable live saved posts, likes, comments &amp; stories.</p>
+      </div>
+
+      <!-- Stories Row -->
+      <div id="storiesBar" class="flex items-stretch gap-2.5 overflow-x-auto pb-1"></div>
+
+      <!-- Post Composer -->
+      <div class="card rounded-3xl p-4 space-y-3 shadow-sm">
+        <div class="flex items-start gap-3">
+          <div id="meAvatar" class="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold shrink-0"
+               style="background: linear-gradient(135deg, var(--primary), var(--secondary));">M</div>
+          <textarea id="postInput" rows="2" placeholder="What's on your mind?"
+                    class="flex-1 px-4 py-2.5 rounded-2xl text-sm outline-none border resize-none"
+                    style="background: var(--bg-elevated); border-color: var(--border-soft); color: var(--text-main);"></textarea>
+        </div>
+        <div class="flex items-center justify-between pt-2 border-t" style="border-color: var(--border-soft);">
+          <select id="privacySelect" class="px-3 py-1.5 rounded-full text-xs font-medium outline-none border"
+                  style="background: var(--bg-elevated); border-color: var(--border-soft); color: var(--text-main);">
+            <option value="friends">Friends Only</option>
+            <option value="public">Public</option>
+          </select>
+          <button id="publishBtn" type="button" class="px-5 py-2 rounded-full text-xs font-bold btn-grad shadow">Post</button>
+        </div>
+      </div>
+
+      <!-- Feed List -->
+      <div id="feedList" class="space-y-4"></div>
+    </main>
+  </div>
+
+  <!-- Story Modal -->
+  <div id="storyModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" style="background: rgba(9,4,15,0.86); backdrop-filter: blur(8px);">
+    <div id="storyModalBox" class="w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl"></div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://qlmdlvwkzpnebsohwkui.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_qHU7clMXfg1r4f9Bl9cEaA_0zr4jsL3";
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const state = {
+      theme: "dark",
+      mode: "gate", // gate | live | preview
+      userId: null,
+      userName: "MAVENIA Member",
+      userEmail: "",
+      pendingEmail: "",
+      stories: [],
+      posts: []
+    };
+
+    const DEMO_STORIES = [
+      { id: "ds1", author_name: "MAVENIA", text_content: "Welcome to MAVENIA Web! Sign in with Email OTP to post live.", bg_gradient: "linear-gradient(135deg,#ec2c7e,#7c3aed)", created_at: new Date().toISOString() }
+    ];
+    const DEMO_POSTS = [
+      {
+        id: "dp1", author_name: "MAVENIA Team", privacy: "friends",
+        body: "This is Preview Mode. Sign in with your MAVENIA Email OTP after running supabase_social_migration.sql to sync live posts with your friends!",
+        created_at: new Date().toISOString(), likesCount: 12, likedByMe: false, showComments: false, comments: []
+      }
+    ];
+
+    function esc(s) {
+      return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function timeAgo(iso) {
+      try {
+        const diff = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+        if (diff < 60) return "Just now";
+        if (diff < 3600) return Math.floor(diff / 60) + "m ago";
+        if (diff < 86400) return Math.floor(diff / 3600) + "h ago";
+        return new Date(iso).toLocaleDateString();
+      } catch (e) { return "Recently"; }
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.remove("opacity-0");
+      t.classList.add("opacity-100");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => { t.classList.remove("opacity-100"); t.classList.add("opacity-0"); }, 2200);
+    }
+
+    function applyTheme(theme) {
+      state.theme = theme;
+      document.documentElement.setAttribute("data-theme", theme);
+      try { localStorage.setItem("mavenia_live_theme", theme); } catch (e) {}
+      const icon = theme === "dark" ? "sun" : "moon";
+      document.querySelectorAll("#gateThemeBtn, #navThemeBtn").forEach(b => b.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4"></i>`);
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    async function loadLiveUser(user) {
+      state.userId = user.id;
+      state.userEmail = user.email || "";
+      state.userName = (user.user_metadata && user.user_metadata.display_name) || (state.userEmail.split("@")[0]) || "MAVENIA Member";
+      try {
+        const { data } = await sb.from("user_profiles").select("display_name").eq("id", user.id).maybeSingle();
+        if (data && data.display_name) state.userName = data.display_name;
+      } catch (e) {}
+      document.getElementById("meAvatar").textContent = state.userName.slice(0, 2).toUpperCase();
+    }
+
+    async function fetchLiveData() {
+      if (state.mode !== "live") {
+        state.stories = DEMO_STORIES;
+        state.posts = DEMO_POSTS;
+        renderFeed();
+        return;
+      }
+      document.getElementById("sqlNotice").classList.add("hidden");
+      try {
+        const [postsRes, likesRes, commentsRes, storiesRes] = await Promise.all([
+          sb.from("social_posts").select("*").order("created_at", { ascending: false }).limit(50),
+          sb.from("social_post_likes").select("post_id,user_id"),
+          sb.from("social_post_comments").select("*").order("created_at", { ascending: true }),
+          sb.from("social_stories").select("*").order("created_at", { ascending: false }).limit(20)
+        ]);
+        if (postsRes.error) {
+          document.getElementById("sqlNotice").classList.remove("hidden");
+          state.posts = DEMO_POSTS;
+          state.stories = DEMO_STORIES;
+          renderFeed();
+          return;
+        }
+        const likes = likesRes.data || [];
+        const comments = commentsRes.data || [];
+        state.stories = storiesRes.data || [];
+        state.posts = (postsRes.data || []).map(p => {
+          const pLikes = likes.filter(l => l.post_id === p.id);
+          return {
+            ...p,
+            likesCount: pLikes.length,
+            likedByMe: pLikes.some(l => l.user_id === state.userId),
+            showComments: false,
+            comments: comments.filter(c => c.post_id === p.id)
+          };
+        });
+        renderFeed();
+      } catch (e) {
+        showToast("Could not refresh feed");
+      }
+    }
+
+    function renderFeed() {
+      const sbEl = document.getElementById("storiesBar");
+      sbEl.innerHTML = `
+        <button id="addStoryBtn" type="button" class="w-28 h-36 rounded-3xl shrink-0 card flex flex-col items-center justify-center gap-2 p-2">
+          <div class="w-10 h-10 rounded-full btn-grad flex items-center justify-center text-white"><i data-lucide="plus" class="w-5 h-5"></i></div>
+          <span class="text-xs font-semibold">Add Story</span>
+        </button>
+        ${state.stories.map(s => `
+          <button type="button" data-sid="${s.id}" class="story-btn w-28 h-36 rounded-3xl shrink-0 p-3 flex flex-col justify-between text-left text-white shadow"
+                  style="background: ${s.bg_gradient || 'linear-gradient(135deg,#ec2c7e,#7c3aed)'};">
+            <div class="w-8 h-8 rounded-full bg-black/25 border border-white/70 flex items-center justify-center text-xs font-bold">${esc((s.author_name || "M").slice(0,1).toUpperCase())}</div>
+            <div>
+              <div class="text-xs font-bold truncate">${esc(s.author_name)}</div>
+              <div class="text-[10px] opacity-80">${timeAgo(s.created_at)}</div>
+            </div>
+          </button>
+        `).join("")}
+      `;
+
+      const fl = document.getElementById("feedList");
+      fl.innerHTML = state.posts.map(p => `
+        <article class="card rounded-3xl p-4 sm:p-5 space-y-3 shadow-sm">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold shrink-0"
+                 style="background: linear-gradient(135deg, var(--primary), var(--secondary));">${esc((p.author_name || "M").slice(0,2).toUpperCase())}</div>
+            <div>
+              <div class="font-bold text-sm">${esc(p.author_name)}</div>
+              <div class="text-xs" style="color: var(--text-subtle);">${timeAgo(p.created_at)} • ${p.privacy === "public" ? "Public" : "Friends Only"}</div>
+            </div>
+          </div>
+          <p class="text-sm leading-relaxed whitespace-pre-wrap break-words">${esc(p.body)}</p>
+          <div class="flex items-center justify-between text-xs pt-1" style="color: var(--text-subtle);">
+            <span>${p.likesCount} likes</span>
+            <span>${p.comments.length} comments</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-2 border-t" style="border-color: var(--border-soft);">
+            <button type="button" data-like="${p.id}" class="like-btn py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5"
+                    style="color: ${p.likedByMe ? 'var(--primary)' : 'var(--text-muted)'}; background: ${p.likedByMe ? 'var(--accent-soft)' : 'transparent'};">
+              <i data-lucide="heart" class="w-4 h-4"></i> ${p.likedByMe ? "Liked" : "Like"}
+            </button>
+            <button type="button" data-ctoggle="${p.id}" class="ctoggle-btn py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5" style="color: var(--text-muted);">
+              <i data-lucide="message-square" class="w-4 h-4"></i> Comment
+            </button>
+          </div>
+          ${p.showComments ? `
+            <div class="pt-2 space-y-2 border-t" style="border-color: var(--border-soft);">
+              ${p.comments.map(c => `
+                <div class="p-2.5 rounded-2xl text-xs" style="background: var(--bg-elevated);">
+                  <span class="font-bold">${esc(c.author_name)}:</span> <span style="color: var(--text-muted);">${esc(c.body)}</span>
+                </div>
+              `).join("")}
+              <form class="cform flex gap-2" data-pid="${p.id}">
+                <input type="text" placeholder="Write a comment..." class="cinput flex-1 px-3 py-2 rounded-full text-xs outline-none border"
+                       style="background: var(--bg-elevated); border-color: var(--border-soft); color: var(--text-main);" />
+                <button type="submit" class="px-3.5 py-2 rounded-full text-xs font-semibold btn-grad">Post</button>
+              </form>
+            </div>
+          ` : ""}
+        </article>
+      `).join("") || `<div class="card rounded-3xl p-8 text-center text-sm" style="color: var(--text-subtle);">No posts yet. Be the first to share!</div>`;
+
+      // Bind handlers
+      document.getElementById("addStoryBtn")?.addEventListener("click", openAddStory);
+      document.querySelectorAll(".story-btn").forEach(b => {
+        b.addEventListener("click", () => {
+          const st = state.stories.find(x => x.id === b.dataset.sid);
+          if (!st) return;
+          const m = document.getElementById("storyModal");
+          document.getElementById("storyModalBox").innerHTML = `
+            <div class="p-6 text-white min-h-[380px] flex flex-col justify-between" style="background: ${st.bg_gradient || 'linear-gradient(135deg,#ec2c7e,#7c3aed)'};">
+              <div class="flex items-center justify-between">
+                <div class="font-bold">${esc(st.author_name)} <span class="text-xs opacity-75 font-normal">${timeAgo(st.created_at)}</span></div>
+                <button id="closeSt" type="button" class="w-8 h-8 rounded-full bg-black/30">✕</button>
+              </div>
+              <div class="text-xl font-bold text-center">${esc(st.text_content)}</div>
+              <div class="text-center text-xs opacity-75">MAVENIA 24h Story</div>
+            </div>`;
+          m.classList.remove("hidden"); m.classList.add("flex");
+          document.getElementById("closeSt").addEventListener("click", () => { m.classList.add("hidden"); m.classList.remove("flex"); });
+        });
+      });
+
+      document.querySelectorAll(".like-btn").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const p = state.posts.find(x => x.id === btn.dataset.like);
+          if (!p) return;
+          if (state.mode === "live") {
+            if (p.likedByMe) {
+              await sb.from("social_post_likes").delete().eq("post_id", p.id).eq("user_id", state.userId);
+            } else {
+              await sb.from("social_post_likes").insert({ post_id: p.id, user_id: state.userId });
+            }
+          }
+          p.likedByMe = !p.likedByMe;
+          p.likesCount += p.likedByMe ? 1 : -1;
+          renderFeed();
+        });
+      });
+
+      document.querySelectorAll(".ctoggle-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const p = state.posts.find(x => x.id === btn.dataset.ctoggle);
+          if (!p) return;
+          p.showComments = !p.showComments;
+          renderFeed();
+        });
+      });
+
+      document.querySelectorAll(".cform").forEach(form => {
+        form.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const p = state.posts.find(x => x.id === form.dataset.pid);
+          const txt = form.querySelector(".cinput")?.value.trim();
+          if (!p || !txt) return;
+          if (state.mode === "live") {
+            await sb.from("social_post_comments").insert({ post_id: p.id, author_id: state.userId, author_name: state.userName, body: txt });
+          }
+          p.comments.push({ author_name: state.userName, body: txt });
+          renderFeed();
+        });
+      });
+
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function openAddStory() {
+      const m = document.getElementById("storyModal");
+      document.getElementById("storyModalBox").innerHTML = `
+        <div class="p-6 space-y-4 panel">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold">Add 24h Story</h3>
+            <button id="closeSt" type="button" class="w-8 h-8 rounded-full" style="background: var(--bg-elevated);">✕</button>
+          </div>
+          <textarea id="stInput" rows="3" placeholder="Share a status update..." class="w-full p-3 rounded-2xl text-sm outline-none border"
+                    style="background: var(--bg-elevated); border-color: var(--border-soft); color: var(--text-main);"></textarea>
+          <button id="saveSt" type="button" class="w-full py-2.5 rounded-2xl text-sm font-bold btn-grad">Share Story</button>
+        </div>`;
+      m.classList.remove("hidden"); m.classList.add("flex");
+      document.getElementById("closeSt").addEventListener("click", () => { m.classList.add("hidden"); m.classList.remove("flex"); });
+      document.getElementById("saveSt").addEventListener("click", async () => {
+        const txt = document.getElementById("stInput").value.trim();
+        if (!txt) return;
+        if (state.mode === "live") {
+          const { error } = await sb.from("social_stories").insert({ author_id: state.userId, author_name: state.userName, text_content: txt });
+          if (error) { showToast("Run SQL migration first"); return; }
+          await fetchLiveData();
+        } else {
+          state.stories.unshift({ id: "ds" + Date.now(), author_name: state.userName, text_content: txt, created_at: new Date().toISOString() });
+          renderFeed();
+        }
+        m.classList.add("hidden"); m.classList.remove("flex");
+        showToast("Story shared!");
+      });
+    }
+
+    function openSite(mode) {
+      state.mode = mode;
+      document.getElementById("authGate").classList.add("hidden");
+      document.getElementById("siteShell").classList.remove("hidden");
+      document.getElementById("liveBadge").textContent = mode === "live" ? "Live Supabase" : "Preview";
+      fetchLiveData();
+    }
+
+    // Bind static events
+    document.getElementById("gateThemeBtn").addEventListener("click", () => applyTheme(state.theme === "dark" ? "light" : "dark"));
+    document.getElementById("navThemeBtn").addEventListener("click", () => applyTheme(state.theme === "dark" ? "light" : "dark"));
+    document.getElementById("refreshBtn").addEventListener("click", fetchLiveData);
+    document.getElementById("previewBtn").addEventListener("click", () => openSite("preview"));
+
+    document.getElementById("sendOtpBtn").addEventListener("click", async () => {
+      const email = document.getElementById("emailInput").value.trim();
+      const err = document.getElementById("authError");
+      err.classList.add("hidden");
+      if (!email || !email.includes("@")) { err.textContent = "Enter a valid email."; err.classList.remove("hidden"); return; }
+      const { error } = await sb.auth.signInWithOtp({ email });
+      if (error) { err.textContent = error.message; err.classList.remove("hidden"); return; }
+      state.pendingEmail = email;
+      document.getElementById("sentEmailLabel").textContent = email;
+      document.getElementById("stepEmail").classList.add("hidden");
+      document.getElementById("stepOtp").classList.remove("hidden");
+      showToast("OTP sent to " + email);
+    });
+
+    document.getElementById("verifyOtpBtn").addEventListener("click", async () => {
+      const token = document.getElementById("otpInput").value.trim();
+      const err = document.getElementById("authError");
+      err.classList.add("hidden");
+      const { data, error } = await sb.auth.verifyOtp({ email: state.pendingEmail, token, type: "email" });
+      if (error) { err.textContent = error.message; err.classList.remove("hidden"); return; }
+      await loadLiveUser(data.user);
+      openSite("live");
+    });
+
+    document.getElementById("backEmailBtn").addEventListener("click", () => {
+      document.getElementById("stepOtp").classList.add("hidden");
+      document.getElementById("stepEmail").classList.remove("hidden");
+    });
+
+    document.getElementById("signOutBtn").addEventListener("click", async () => {
+      await sb.auth.signOut();
+      document.getElementById("siteShell").classList.add("hidden");
+      document.getElementById("authGate").classList.remove("hidden");
+      document.getElementById("stepOtp").classList.add("hidden");
+      document.getElementById("stepEmail").classList.remove("hidden");
+      showToast("Signed out");
+    });
+
+    document.getElementById("publishBtn").addEventListener("click", async () => {
+      const inp = document.getElementById("postInput");
+      const body = inp.value.trim();
+      const privacy = document.getElementById("privacySelect").value;
+      if (!body) return;
+      if (state.mode === "live") {
+        const { error } = await sb.from("social_posts").insert({ author_id: state.userId, author_name: state.userName, body, privacy });
+        if (error) { showToast("Run SQL migration first"); document.getElementById("sqlNotice").classList.remove("hidden"); return; }
+        inp.value = "";
+        showToast("Post published!");
+        await fetchLiveData();
+      } else {
+        state.posts.unshift({ id: "dp" + Date.now(), author_name: state.userName, privacy, body, created_at: new Date().toISOString(), likesCount: 0, likedByMe: false, showComments: false, comments: [] });
+        inp.value = "";
+        showToast("Post published (Preview)");
+        renderFeed();
+      }
+    });
+
+    // Boot & restore active Supabase session
+    (async () => {
+      try {
+        const saved = localStorage.getItem("mavenia_live_theme");
+        if (saved === "light" || saved === "dark") state.theme = saved;
+      } catch (e) {}
+      applyTheme(state.theme);
+      const { data } = await sb.auth.getSession();
+      if (data && data.session && data.session.user) {
+        await loadLiveUser(data.session.user);
+        openSite("live");
+      }
+    })();
+  </script>
+</body>
+</html>
