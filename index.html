@@ -24,6 +24,8 @@
       --text-muted: #ccb5cf;
       --text-subtle: #957da1;
       --online: #34d399;
+      --bubble-out: linear-gradient(135deg, #ec2c7e 0%, #7c3aed 100%);
+      --bubble-in: #251033;
       --hero-glow: radial-gradient(circle at 20% 0%, rgba(236, 44, 126, 0.22), transparent 45%),
                    radial-gradient(circle at 85% 90%, rgba(124, 58, 237, 0.22), transparent 45%),
                    #110617;
@@ -43,6 +45,8 @@
       --text-muted: #5c5170;
       --text-subtle: #7e7294;
       --online: #0d9488;
+      --bubble-out: linear-gradient(135deg, #7c3aed 0%, #0d9488 100%);
+      --bubble-in: #ffffff;
       --hero-glow: radial-gradient(circle at 15% 0%, rgba(124, 58, 237, 0.10), transparent 45%),
                    radial-gradient(circle at 85% 90%, rgba(13, 148, 136, 0.10), transparent 45%),
                    #f4effa;
@@ -57,6 +61,8 @@
     .panel { background: var(--bg-panel); border: 1px solid var(--border-soft); }
     .btn-grad { background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%); color: #fff; }
     .btn-grad:hover { opacity: 0.94; }
+    .bubble-out { background: var(--bubble-out); color: #fff; }
+    .bubble-in { background: var(--bubble-in); border: 1px solid var(--border-soft); color: var(--text-main); }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -89,6 +95,13 @@
                 style="border-color: var(--border); color: var(--text-muted);">
           Explore Preview Mode (Without Sign In)
         </button>
+        <div class="pt-2 border-t text-center" style="border-color: var(--border-soft);">
+          <button id="gateDownloadApkBtn" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold"
+                  style="background: var(--accent-soft); color: var(--primary);">
+            <i data-lucide="smartphone" class="w-4 h-4"></i>
+            <span>Get MAVENIA Android App (Sign in to download)</span>
+          </button>
+        </div>
       </div>
 
       <div id="stepOtp" class="mt-6 space-y-3 hidden">
@@ -109,15 +122,24 @@
 
   <!-- MAIN LIVE SITE -->
   <div id="siteShell" class="hidden flex-1 flex flex-col">
-    <header class="sticky top-0 z-40 h-16 px-4 flex items-center justify-between border-b backdrop-blur-md"
+    <header class="sticky top-0 z-40 h-16 px-3 sm:px-5 flex items-center justify-between gap-2 border-b backdrop-blur-md"
             style="background: color-mix(in srgb, var(--bg-panel) 92%, transparent); border-color: var(--border-soft);">
-      <div class="flex items-center gap-2.5">
-        <img src="assets/mavenia-logo.png" alt="MAVENIA" class="w-9 h-9 rounded-xl object-cover shadow" />
-        <span class="text-lg font-extrabold tracking-wider">MAVENIA</span>
-        <span id="liveBadge" class="text-[11px] px-2.5 py-0.5 rounded-full font-semibold" style="background: var(--accent-soft); color: var(--primary);">Live</span>
+      <div class="flex items-center gap-2.5 min-w-0">
+        <img src="assets/mavenia-logo.png" alt="MAVENIA" class="w-9 h-9 rounded-xl object-cover shadow shrink-0" />
+        <span class="text-lg font-extrabold tracking-wider hidden sm:inline">MAVENIA</span>
+        <div class="flex items-center gap-1 ml-1 sm:ml-3">
+          <button data-tab="feed" class="site-tab px-3.5 py-1.5 rounded-full text-xs font-semibold">Feed</button>
+          <button data-tab="chats" class="site-tab px-3.5 py-1.5 rounded-full text-xs font-semibold">Messenger</button>
+        </div>
       </div>
-      <div class="flex items-center gap-2">
-        <button id="refreshBtn" type="button" title="Refresh Feed" class="w-9 h-9 rounded-full flex items-center justify-center border"
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="navDownloadApkBtn" type="button" title="Download latest Android APK"
+                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold btn-grad shadow">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Android App</span>
+          <span id="apkVerBadge" class="hidden md:inline opacity-90 font-normal"></span>
+        </button>
+        <button id="refreshBtn" type="button" title="Refresh" class="w-9 h-9 rounded-full flex items-center justify-center border"
                 style="background: var(--bg-elevated); border-color: var(--border-soft); color: var(--text-main);">
           <i data-lucide="refresh-cw" class="w-4 h-4"></i>
         </button>
@@ -125,24 +147,34 @@
                 style="background: var(--bg-elevated); border-color: var(--border-soft); color: var(--text-main);">
           <i data-lucide="sun" class="w-4 h-4"></i>
         </button>
-        <button id="signOutBtn" type="button" class="px-3.5 py-2 rounded-full text-xs font-semibold border"
+        <button id="signOutBtn" type="button" class="px-3 py-2 rounded-full text-xs font-semibold border"
                 style="border-color: var(--border); color: var(--text-muted);">
           Sign Out
         </button>
       </div>
     </header>
 
-    <main class="max-w-3xl w-full mx-auto px-3 sm:px-4 py-5 space-y-5">
-      <!-- Migration helper notice (shown only if tables not yet created) -->
-      <div id="sqlNotice" class="hidden card rounded-2xl p-4 text-xs border-amber-500/40 space-y-1">
-        <div class="font-bold text-amber-300">Database Setup Needed (1 Minute)</div>
-        <p style="color: var(--text-muted);">Run <code>supabase_social_migration.sql</code> once in Supabase SQL Editor to enable live saved posts, likes, comments &amp; stories.</p>
+    <!-- FEED TAB -->
+    <main id="feedTab" class="max-w-3xl w-full mx-auto px-3 sm:px-4 py-5 space-y-5">
+      <!-- Android App Download Banner -->
+      <div class="card rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <div class="flex items-center gap-3 min-w-0">
+          <img src="assets/mavenia-logo.png" alt="MAVENIA" class="w-11 h-11 rounded-2xl object-cover shadow shrink-0" />
+          <div class="min-w-0">
+            <div class="font-bold text-sm">MAVENIA for Android</div>
+            <div id="apkBannerSub" class="text-xs" style="color: var(--text-muted);">Voice &amp; Video Calls, Group Calls, App Lock &amp; Live Social Feed</div>
+          </div>
+        </div>
+        <button id="bannerDownloadApkBtn" type="button" class="px-4 py-2 rounded-full text-xs font-bold btn-grad shadow inline-flex items-center gap-1.5 shrink-0">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>Download APK</span>
+        </button>
       </div>
 
       <!-- Stories Row -->
       <div id="storiesBar" class="flex items-stretch gap-2.5 overflow-x-auto pb-1"></div>
 
-      <!-- Post Composer -->
+      <!-- Post Composer (Text + Photo) -->
       <div class="card rounded-3xl p-4 space-y-3 shadow-sm">
         <div class="flex items-start gap-3">
           <div id="meAvatar" class="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold shrink-0"
@@ -151,18 +183,57 @@
                     class="flex-1 px-4 py-2.5 rounded-2xl text-sm outline-none border resize-none"
                     style="background: var(--bg-elevated); border-color: var(--border-soft); color: var(--text-main);"></textarea>
         </div>
-        <div class="flex items-center justify-between pt-2 border-t" style="border-color: var(--border-soft);">
-          <select id="privacySelect" class="px-3 py-1.5 rounded-full text-xs font-medium outline-none border"
-                  style="background: var(--bg-elevated); border-color: var(--border-soft); color: var(--text-main);">
-            <option value="friends">Friends Only</option>
-            <option value="public">Public</option>
-          </select>
+        <div id="draftPhotoWrap" class="hidden relative">
+          <img id="draftPhotoImg" src="" alt="Preview" class="w-full max-h-72 object-cover rounded-2xl border" style="border-color: var(--border-soft);" />
+          <button id="clearPhotoBtn" type="button" class="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/70 text-white text-xs">✕</button>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t" style="border-color: var(--border-soft);">
+          <div class="flex items-center gap-2">
+            <label class="px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
+                   style="background: var(--bg-elevated); color: var(--text-main);">
+              <i data-lucide="image" class="w-4 h-4" style="color: var(--primary);"></i>
+              <span>Photo</span>
+              <input id="photoInput" type="file" accept="image/*" class="hidden" />
+            </label>
+            <select id="privacySelect" class="px-3 py-1.5 rounded-full text-xs font-medium outline-none border"
+                    style="background: var(--bg-elevated); border-color: var(--border-soft); color: var(--text-main);">
+              <option value="friends">Friends Only</option>
+              <option value="public">Public</option>
+            </select>
+          </div>
           <button id="publishBtn" type="button" class="px-5 py-2 rounded-full text-xs font-bold btn-grad shadow">Post</button>
         </div>
       </div>
 
       <!-- Feed List -->
       <div id="feedList" class="space-y-4"></div>
+    </main>
+
+    <!-- MESSENGER TAB (Live Supabase Chats) -->
+    <main id="chatsTab" class="hidden max-w-5xl w-full mx-auto px-3 sm:px-4 py-4 flex-1">
+      <div class="card rounded-3xl overflow-hidden shadow-lg grid grid-cols-1 md:grid-cols-12" style="height: calc(100vh - 108px); min-height: 460px;">
+        <div class="md:col-span-4 border-r flex flex-col min-h-0" style="border-color: var(--border-soft); background: var(--bg-deep);">
+          <div class="p-4 border-b font-bold text-sm flex items-center justify-between" style="border-color: var(--border-soft);">
+            <span>Live Messenger</span>
+            <span id="chatCountBadge" class="text-xs font-normal" style="color: var(--text-subtle);"></span>
+          </div>
+          <div id="chatListEl" class="flex-1 overflow-y-auto p-2 space-y-1"></div>
+        </div>
+        <div class="md:col-span-8 flex flex-col min-h-0">
+          <div id="chatHeaderEl" class="px-4 py-3 border-b font-bold text-sm" style="border-color: var(--border-soft); background: var(--bg-panel);">
+            Select a conversation
+          </div>
+          <div id="chatMessagesEl" class="flex-1 overflow-y-auto p-4 space-y-2.5"></div>
+          <form id="chatSendForm" class="p-3 border-t flex items-center gap-2" style="border-color: var(--border-soft); background: var(--bg-panel);">
+            <input id="chatSendInput" type="text" placeholder="Type a message..." autocomplete="off"
+                   class="flex-1 px-4 py-2.5 rounded-full text-sm outline-none border"
+                   style="background: var(--bg-elevated); border-color: var(--border-soft); color: var(--text-main);" />
+            <button type="submit" class="w-11 h-11 rounded-full btn-grad flex items-center justify-center shrink-0">
+              <i data-lucide="send" class="w-4 h-4"></i>
+            </button>
+          </form>
+        </div>
+      </div>
     </main>
   </div>
 
@@ -178,25 +249,19 @@
 
     const state = {
       theme: "dark",
-      mode: "gate", // gate | live | preview
+      mode: "gate",
+      activeTab: "feed",
       userId: null,
       userName: "MAVENIA Member",
-      userEmail: "",
       pendingEmail: "",
+      draftPhotoDataUrl: null,
+      latestRelease: null,
       stories: [],
-      posts: []
+      posts: [],
+      conversations: [],
+      activeConvId: null,
+      activeMessages: []
     };
-
-    const DEMO_STORIES = [
-      { id: "ds1", author_name: "MAVENIA", text_content: "Welcome to MAVENIA Web! Sign in with Email OTP to post live.", bg_gradient: "linear-gradient(135deg,#ec2c7e,#7c3aed)", created_at: new Date().toISOString() }
-    ];
-    const DEMO_POSTS = [
-      {
-        id: "dp1", author_name: "MAVENIA Team", privacy: "friends",
-        body: "This is Preview Mode. Sign in with your MAVENIA Email OTP after running supabase_social_migration.sql to sync live posts with your friends!",
-        created_at: new Date().toISOString(), likesCount: 12, likedByMe: false, showComments: false, comments: []
-      }
-    ];
 
     function esc(s) {
       return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -215,10 +280,9 @@
     function showToast(msg) {
       const t = document.getElementById("toast");
       t.textContent = msg;
-      t.classList.remove("opacity-0");
-      t.classList.add("opacity-100");
+      t.classList.remove("opacity-0"); t.classList.add("opacity-100");
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => { t.classList.remove("opacity-100"); t.classList.add("opacity-0"); }, 2200);
+      showToast._t = setTimeout(() => { t.classList.remove("opacity-100"); t.classList.add("opacity-0"); }, 2600);
     }
 
     function applyTheme(theme) {
@@ -230,10 +294,81 @@
       if (window.lucide) window.lucide.createIcons();
     }
 
+    function compressImageToDataUrl(file, maxDim = 960, quality = 0.78) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              const ratio = Math.min(maxDim / width, maxDim / height);
+              width = Math.round(width * ratio);
+              height = Math.round(height * ratio);
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = width; canvas.height = height;
+            canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function checkLatestApkRelease() {
+      if (state.mode !== "live") return;
+      try {
+        const { data, error } = await sb.rpc("get_latest_published_release");
+        if (!error && Array.isArray(data) && data.length > 0) {
+          state.latestRelease = data[0];
+          const ver = state.latestRelease.version_name || ("v" + state.latestRelease.version_code);
+          document.getElementById("apkVerBadge").textContent = ver;
+          document.getElementById("apkBannerSub").textContent = `Latest version ${ver} ready to install • Official signed APK`;
+        }
+      } catch (e) {}
+    }
+
+    async function downloadLatestAndroidApk() {
+      if (state.mode !== "live") {
+        showToast("Please sign in with Email OTP first to download the private APK.");
+        return;
+      }
+      showToast("Preparing secure APK download...");
+      try {
+        let rel = state.latestRelease;
+        if (!rel) {
+          const { data } = await sb.rpc("get_latest_published_release");
+          rel = Array.isArray(data) && data.length ? data[0] : null;
+          state.latestRelease = rel;
+        }
+        if (!rel || !rel.storage_path) {
+          showToast("No APK published yet. Publish the latest APK from MAVENIA Admin → App Updates.");
+          return;
+        }
+        const { data: signed, error } = await sb.storage.from("app-releases").createSignedUrl(rel.storage_path, 300);
+        if (error || !signed || !signed.signedUrl) {
+          showToast("Could not generate download link: " + (error?.message || "check permissions"));
+          return;
+        }
+        const a = document.createElement("a");
+        a.href = signed.signedUrl;
+        a.download = `MAVENIA-${rel.version_name || "latest"}.apk`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        showToast(`Downloading MAVENIA ${rel.version_name || ""} APK...`);
+      } catch (e) {
+        showToast("Download failed. Try again.");
+      }
+    }
+
     async function loadLiveUser(user) {
       state.userId = user.id;
-      state.userEmail = user.email || "";
-      state.userName = (user.user_metadata && user.user_metadata.display_name) || (state.userEmail.split("@")[0]) || "MAVENIA Member";
+      state.userName = (user.user_metadata && user.user_metadata.display_name) || (user.email || "").split("@")[0] || "MAVENIA Member";
       try {
         const { data } = await sb.from("user_profiles").select("display_name").eq("id", user.id).maybeSingle();
         if (data && data.display_name) state.userName = data.display_name;
@@ -241,45 +376,97 @@
       document.getElementById("meAvatar").textContent = state.userName.slice(0, 2).toUpperCase();
     }
 
-    async function fetchLiveData() {
+    async function fetchFeed() {
       if (state.mode !== "live") {
-        state.stories = DEMO_STORIES;
-        state.posts = DEMO_POSTS;
+        state.stories = [{ id: "ds1", author_name: "MAVENIA", text_content: "Sign in with Email OTP to see live posts, photos & Messenger!", bg_gradient: "linear-gradient(135deg,#ec2c7e,#7c3aed)", created_at: new Date().toISOString() }];
+        state.posts = [{ id: "dp1", author_name: "MAVENIA Team", privacy: "friends", body: "Preview Mode active. Sign in with your MAVENIA email to post photos, chat live, and download the Android APK.", image_url: null, created_at: new Date().toISOString(), likesCount: 5, likedByMe: false, showComments: false, comments: [] }];
         renderFeed();
         return;
       }
-      document.getElementById("sqlNotice").classList.add("hidden");
+      const [postsRes, likesRes, commentsRes, storiesRes] = await Promise.all([
+        sb.from("social_posts").select("*").order("created_at", { ascending: false }).limit(50),
+        sb.from("social_post_likes").select("post_id,user_id"),
+        sb.from("social_post_comments").select("*").order("created_at", { ascending: true }),
+        sb.from("social_stories").select("*").order("created_at", { ascending: false }).limit(20)
+      ]);
+      const likes = likesRes.data || [];
+      const comments = commentsRes.data || [];
+      state.stories = storiesRes.data || [];
+      state.posts = (postsRes.data || []).map(p => {
+        const pl = likes.filter(l => l.post_id === p.id);
+        return { ...p, likesCount: pl.length, likedByMe: pl.some(l => l.user_id === state.userId), showComments: false, comments: comments.filter(c => c.post_id === p.id) };
+      });
+      renderFeed();
+    }
+
+    async function fetchConversations() {
+      if (state.mode !== "live") {
+        state.conversations = [{ id: "demo1", title: "Preview Chat", subtitle: "Sign in to sync live Android chats" }];
+        state.activeConvId = "demo1";
+        state.activeMessages = [{ sender_id: "other", body: "Sign in with Email OTP to sync your real MAVENIA conversations!", created_at: new Date().toISOString() }];
+        renderMessenger();
+        return;
+      }
       try {
-        const [postsRes, likesRes, commentsRes, storiesRes] = await Promise.all([
-          sb.from("social_posts").select("*").order("created_at", { ascending: false }).limit(50),
-          sb.from("social_post_likes").select("post_id,user_id"),
-          sb.from("social_post_comments").select("*").order("created_at", { ascending: true }),
-          sb.from("social_stories").select("*").order("created_at", { ascending: false }).limit(20)
-        ]);
-        if (postsRes.error) {
-          document.getElementById("sqlNotice").classList.remove("hidden");
-          state.posts = DEMO_POSTS;
-          state.stories = DEMO_STORIES;
-          renderFeed();
+        const { data: mems } = await sb.from("conversation_members").select("conversation_id").eq("user_id", state.userId);
+        const ids = (mems || []).map(m => m.conversation_id);
+        if (!ids.length) {
+          state.conversations = [];
+          renderMessenger();
           return;
         }
-        const likes = likesRes.data || [];
-        const comments = commentsRes.data || [];
-        state.stories = storiesRes.data || [];
-        state.posts = (postsRes.data || []).map(p => {
-          const pLikes = likes.filter(l => l.post_id === p.id);
-          return {
-            ...p,
-            likesCount: pLikes.length,
-            likedByMe: pLikes.some(l => l.user_id === state.userId),
-            showComments: false,
-            comments: comments.filter(c => c.post_id === p.id)
-          };
-        });
-        renderFeed();
+        const { data: convs } = await sb.from("conversations").select("id,title,type,updated_at").in("id", ids).order("updated_at", { ascending: false });
+        state.conversations = (convs || []).map(c => ({ id: c.id, title: c.title || (c.type === "group" ? "Group Chat" : "Direct Chat"), subtitle: c.type || "chat" }));
+        if (!state.activeConvId && state.conversations.length) state.activeConvId = state.conversations[0].id;
+        await fetchMessagesForActiveConv();
       } catch (e) {
-        showToast("Could not refresh feed");
+        renderMessenger();
       }
+    }
+
+    async function fetchMessagesForActiveConv() {
+      if (!state.activeConvId || state.mode !== "live") { renderMessenger(); return; }
+      const { data } = await sb.from("messages").select("id,sender_id,body,created_at").eq("conversation_id", state.activeConvId).order("created_at", { ascending: true }).limit(80);
+      state.activeMessages = data || [];
+      renderMessenger();
+    }
+
+    function renderMessenger() {
+      const list = document.getElementById("chatListEl");
+      document.getElementById("chatCountBadge").textContent = state.conversations.length ? `${state.conversations.length} chats` : "";
+      list.innerHTML = state.conversations.map(c => {
+        const active = c.id === state.activeConvId;
+        return `
+          <button type="button" data-cid="${c.id}" class="conv-pick w-full flex items-center gap-3 p-3 rounded-2xl text-left"
+                  style="background: ${active ? 'var(--accent-soft)' : 'transparent'}; border: 1px solid ${active ? 'var(--primary)' : 'transparent'};">
+            <div class="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold shrink-0"
+                 style="background: linear-gradient(135deg, var(--primary), var(--secondary));">${esc((c.title || "C").slice(0,1).toUpperCase())}</div>
+            <div class="min-w-0 flex-1">
+              <div class="font-semibold text-sm truncate">${esc(c.title)}</div>
+              <div class="text-xs truncate" style="color: var(--text-subtle);">${esc(c.subtitle)}</div>
+            </div>
+          </button>`;
+      }).join("") || `<p class="text-xs text-center py-8" style="color: var(--text-subtle);">No conversations found.</p>`;
+
+      const activeConv = state.conversations.find(c => c.id === state.activeConvId);
+      document.getElementById("chatHeaderEl").textContent = activeConv ? activeConv.title : "Select a conversation";
+
+      const msgEl = document.getElementById("chatMessagesEl");
+      msgEl.innerHTML = state.activeMessages.map(m => {
+        const mine = m.sender_id === state.userId;
+        return `
+          <div class="flex ${mine ? 'justify-end' : 'justify-start'}">
+            <div class="max-w-[78%] px-4 py-2.5 rounded-2xl text-sm ${mine ? 'bubble-out rounded-br-sm' : 'bubble-in rounded-bl-sm'}">
+              <div class="break-words">${esc(m.body || "[Media]")}</div>
+              <div class="text-[10px] opacity-75 text-right mt-1">${timeAgo(m.created_at)}</div>
+            </div>
+          </div>`;
+      }).join("") || `<p class="text-xs text-center py-8" style="color: var(--text-subtle);">No messages yet.</p>`;
+      msgEl.scrollTop = msgEl.scrollHeight;
+
+      document.querySelectorAll(".conv-pick").forEach(b => {
+        b.addEventListener("click", () => { state.activeConvId = b.dataset.cid; fetchMessagesForActiveConv(); });
+      });
     }
 
     function renderFeed() {
@@ -297,22 +484,24 @@
               <div class="text-xs font-bold truncate">${esc(s.author_name)}</div>
               <div class="text-[10px] opacity-80">${timeAgo(s.created_at)}</div>
             </div>
-          </button>
-        `).join("")}
-      `;
+          </button>`).join("")}`;
 
       const fl = document.getElementById("feedList");
       fl.innerHTML = state.posts.map(p => `
         <article class="card rounded-3xl p-4 sm:p-5 space-y-3 shadow-sm">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold shrink-0"
-                 style="background: linear-gradient(135deg, var(--primary), var(--secondary));">${esc((p.author_name || "M").slice(0,2).toUpperCase())}</div>
-            <div>
-              <div class="font-bold text-sm">${esc(p.author_name)}</div>
-              <div class="text-xs" style="color: var(--text-subtle);">${timeAgo(p.created_at)} • ${p.privacy === "public" ? "Public" : "Friends Only"}</div>
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold shrink-0"
+                   style="background: linear-gradient(135deg, var(--primary), var(--secondary));">${esc((p.author_name || "M").slice(0,2).toUpperCase())}</div>
+              <div>
+                <div class="font-bold text-sm">${esc(p.author_name)}</div>
+                <div class="text-xs" style="color: var(--text-subtle);">${timeAgo(p.created_at)} • ${p.privacy === "public" ? "Public" : "Friends Only"}</div>
+              </div>
             </div>
+            ${state.mode === "live" && p.author_id === state.userId ? `<button type="button" data-del="${p.id}" class="del-post-btn text-xs text-rose-400">Delete</button>` : ""}
           </div>
-          <p class="text-sm leading-relaxed whitespace-pre-wrap break-words">${esc(p.body)}</p>
+          ${p.body ? `<p class="text-sm leading-relaxed whitespace-pre-wrap break-words">${esc(p.body)}</p>` : ""}
+          ${p.image_url ? `<img src="${esc(p.image_url)}" alt="Post photo" class="w-full max-h-[460px] object-cover rounded-2xl border" style="border-color: var(--border-soft);" />` : ""}
           <div class="flex items-center justify-between text-xs pt-1" style="color: var(--text-subtle);">
             <span>${p.likesCount} likes</span>
             <span>${p.comments.length} comments</span>
@@ -328,22 +517,15 @@
           </div>
           ${p.showComments ? `
             <div class="pt-2 space-y-2 border-t" style="border-color: var(--border-soft);">
-              ${p.comments.map(c => `
-                <div class="p-2.5 rounded-2xl text-xs" style="background: var(--bg-elevated);">
-                  <span class="font-bold">${esc(c.author_name)}:</span> <span style="color: var(--text-muted);">${esc(c.body)}</span>
-                </div>
-              `).join("")}
+              ${p.comments.map(c => `<div class="p-2.5 rounded-2xl text-xs" style="background: var(--bg-elevated);"><span class="font-bold">${esc(c.author_name)}:</span> <span style="color: var(--text-muted);">${esc(c.body)}</span></div>`).join("")}
               <form class="cform flex gap-2" data-pid="${p.id}">
                 <input type="text" placeholder="Write a comment..." class="cinput flex-1 px-3 py-2 rounded-full text-xs outline-none border"
                        style="background: var(--bg-elevated); border-color: var(--border-soft); color: var(--text-main);" />
                 <button type="submit" class="px-3.5 py-2 rounded-full text-xs font-semibold btn-grad">Post</button>
               </form>
-            </div>
-          ` : ""}
-        </article>
-      `).join("") || `<div class="card rounded-3xl p-8 text-center text-sm" style="color: var(--text-subtle);">No posts yet. Be the first to share!</div>`;
+            </div>` : ""}
+        </article>`).join("") || `<div class="card rounded-3xl p-8 text-center text-sm" style="color: var(--text-subtle);">No posts yet. Share your first post!</div>`;
 
-      // Bind handlers
       document.getElementById("addStoryBtn")?.addEventListener("click", openAddStory);
       document.querySelectorAll(".story-btn").forEach(b => {
         b.addEventListener("click", () => {
@@ -364,19 +546,23 @@
         });
       });
 
+      document.querySelectorAll(".del-post-btn").forEach(b => {
+        b.addEventListener("click", async () => {
+          await sb.from("social_posts").delete().eq("id", b.dataset.del);
+          showToast("Post deleted");
+          fetchFeed();
+        });
+      });
+
       document.querySelectorAll(".like-btn").forEach(btn => {
         btn.addEventListener("click", async () => {
           const p = state.posts.find(x => x.id === btn.dataset.like);
           if (!p) return;
           if (state.mode === "live") {
-            if (p.likedByMe) {
-              await sb.from("social_post_likes").delete().eq("post_id", p.id).eq("user_id", state.userId);
-            } else {
-              await sb.from("social_post_likes").insert({ post_id: p.id, user_id: state.userId });
-            }
+            if (p.likedByMe) await sb.from("social_post_likes").delete().eq("post_id", p.id).eq("user_id", state.userId);
+            else await sb.from("social_post_likes").insert({ post_id: p.id, user_id: state.userId });
           }
-          p.likedByMe = !p.likedByMe;
-          p.likesCount += p.likedByMe ? 1 : -1;
+          p.likedByMe = !p.likedByMe; p.likesCount += p.likedByMe ? 1 : -1;
           renderFeed();
         });
       });
@@ -384,9 +570,7 @@
       document.querySelectorAll(".ctoggle-btn").forEach(btn => {
         btn.addEventListener("click", () => {
           const p = state.posts.find(x => x.id === btn.dataset.ctoggle);
-          if (!p) return;
-          p.showComments = !p.showComments;
-          renderFeed();
+          if (p) { p.showComments = !p.showComments; renderFeed(); }
         });
       });
 
@@ -396,14 +580,11 @@
           const p = state.posts.find(x => x.id === form.dataset.pid);
           const txt = form.querySelector(".cinput")?.value.trim();
           if (!p || !txt) return;
-          if (state.mode === "live") {
-            await sb.from("social_post_comments").insert({ post_id: p.id, author_id: state.userId, author_name: state.userName, body: txt });
-          }
+          if (state.mode === "live") await sb.from("social_post_comments").insert({ post_id: p.id, author_id: state.userId, author_name: state.userName, body: txt });
           p.comments.push({ author_name: state.userName, body: txt });
           renderFeed();
         });
       });
-
       if (window.lucide) window.lucide.createIcons();
     }
 
@@ -425,9 +606,8 @@
         const txt = document.getElementById("stInput").value.trim();
         if (!txt) return;
         if (state.mode === "live") {
-          const { error } = await sb.from("social_stories").insert({ author_id: state.userId, author_name: state.userName, text_content: txt });
-          if (error) { showToast("Run SQL migration first"); return; }
-          await fetchLiveData();
+          await sb.from("social_stories").insert({ author_id: state.userId, author_name: state.userName, text_content: txt });
+          await fetchFeed();
         } else {
           state.stories.unshift({ id: "ds" + Date.now(), author_name: state.userName, text_content: txt, created_at: new Date().toISOString() });
           renderFeed();
@@ -437,24 +617,101 @@
       });
     }
 
+    function switchTab(tab) {
+      state.activeTab = tab;
+      document.getElementById("feedTab").classList.toggle("hidden", tab !== "feed");
+      document.getElementById("chatsTab").classList.toggle("hidden", tab !== "chats");
+      document.querySelectorAll(".site-tab").forEach(b => {
+        const active = b.dataset.tab === tab;
+        b.style.background = active ? "var(--primary)" : "var(--bg-elevated)";
+        b.style.color = active ? "#fff" : "var(--text-muted)";
+      });
+      if (tab === "chats") fetchConversations();
+    }
+
     function openSite(mode) {
       state.mode = mode;
       document.getElementById("authGate").classList.add("hidden");
       document.getElementById("siteShell").classList.remove("hidden");
-      document.getElementById("liveBadge").textContent = mode === "live" ? "Live Supabase" : "Preview";
-      fetchLiveData();
+      switchTab("feed");
+      fetchFeed();
+      checkLatestApkRelease();
     }
 
-    // Bind static events
+    // Events
     document.getElementById("gateThemeBtn").addEventListener("click", () => applyTheme(state.theme === "dark" ? "light" : "dark"));
     document.getElementById("navThemeBtn").addEventListener("click", () => applyTheme(state.theme === "dark" ? "light" : "dark"));
-    document.getElementById("refreshBtn").addEventListener("click", fetchLiveData);
+    document.getElementById("gateDownloadApkBtn").addEventListener("click", () => showToast("Sign in with Email OTP above to download the latest signed Android APK."));
+    document.getElementById("navDownloadApkBtn").addEventListener("click", downloadLatestAndroidApk);
+    document.getElementById("bannerDownloadApkBtn").addEventListener("click", downloadLatestAndroidApk);
+    document.getElementById("refreshBtn").addEventListener("click", () => state.activeTab === "feed" ? fetchFeed() : fetchConversations());
     document.getElementById("previewBtn").addEventListener("click", () => openSite("preview"));
+    document.querySelectorAll(".site-tab").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+
+    document.getElementById("photoInput").addEventListener("change", async (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      try {
+        state.draftPhotoDataUrl = await compressImageToDataUrl(f);
+        document.getElementById("draftPhotoImg").src = state.draftPhotoDataUrl;
+        document.getElementById("draftPhotoWrap").classList.remove("hidden");
+      } catch (err) {
+        showToast("Could not process photo");
+      }
+    });
+    document.getElementById("clearPhotoBtn").addEventListener("click", () => {
+      state.draftPhotoDataUrl = null;
+      document.getElementById("draftPhotoWrap").classList.add("hidden");
+      document.getElementById("photoInput").value = "";
+    });
+
+    document.getElementById("publishBtn").addEventListener("click", async () => {
+      const inp = document.getElementById("postInput");
+      const body = inp.value.trim();
+      const privacy = document.getElementById("privacySelect").value;
+      if (!body && !state.draftPhotoDataUrl) { showToast("Write a caption or add a photo"); return; }
+      if (state.mode === "live") {
+        const { error } = await sb.from("social_posts").insert({
+          author_id: state.userId,
+          author_name: state.userName,
+          body: body || "",
+          image_url: state.draftPhotoDataUrl,
+          privacy
+        });
+        if (error) { showToast("Post failed: " + error.message); return; }
+        inp.value = "";
+        state.draftPhotoDataUrl = null;
+        document.getElementById("draftPhotoWrap").classList.add("hidden");
+        document.getElementById("photoInput").value = "";
+        showToast("Post published!");
+        await fetchFeed();
+      } else {
+        state.posts.unshift({ id: "dp" + Date.now(), author_name: state.userName, privacy, body, image_url: state.draftPhotoDataUrl, created_at: new Date().toISOString(), likesCount: 0, likedByMe: false, showComments: false, comments: [] });
+        inp.value = ""; state.draftPhotoDataUrl = null; document.getElementById("draftPhotoWrap").classList.add("hidden");
+        renderFeed();
+      }
+    });
+
+    document.getElementById("chatSendForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const inp = document.getElementById("chatSendInput");
+      const body = inp.value.trim();
+      if (!body || !state.activeConvId) return;
+      if (state.mode === "live") {
+        const { error } = await sb.from("messages").insert({ conversation_id: state.activeConvId, sender_id: state.userId, body });
+        if (error) { showToast("Could not send message"); return; }
+        inp.value = "";
+        await fetchMessagesForActiveConv();
+      } else {
+        state.activeMessages.push({ sender_id: state.userId, body, created_at: new Date().toISOString() });
+        inp.value = "";
+        renderMessenger();
+      }
+    });
 
     document.getElementById("sendOtpBtn").addEventListener("click", async () => {
       const email = document.getElementById("emailInput").value.trim();
-      const err = document.getElementById("authError");
-      err.classList.add("hidden");
+      const err = document.getElementById("authError"); err.classList.add("hidden");
       if (!email || !email.includes("@")) { err.textContent = "Enter a valid email."; err.classList.remove("hidden"); return; }
       const { error } = await sb.auth.signInWithOtp({ email });
       if (error) { err.textContent = error.message; err.classList.remove("hidden"); return; }
@@ -467,8 +724,7 @@
 
     document.getElementById("verifyOtpBtn").addEventListener("click", async () => {
       const token = document.getElementById("otpInput").value.trim();
-      const err = document.getElementById("authError");
-      err.classList.add("hidden");
+      const err = document.getElementById("authError"); err.classList.add("hidden");
       const { data, error } = await sb.auth.verifyOtp({ email: state.pendingEmail, token, type: "email" });
       if (error) { err.textContent = error.message; err.classList.remove("hidden"); return; }
       await loadLiveUser(data.user);
@@ -486,29 +742,8 @@
       document.getElementById("authGate").classList.remove("hidden");
       document.getElementById("stepOtp").classList.add("hidden");
       document.getElementById("stepEmail").classList.remove("hidden");
-      showToast("Signed out");
     });
 
-    document.getElementById("publishBtn").addEventListener("click", async () => {
-      const inp = document.getElementById("postInput");
-      const body = inp.value.trim();
-      const privacy = document.getElementById("privacySelect").value;
-      if (!body) return;
-      if (state.mode === "live") {
-        const { error } = await sb.from("social_posts").insert({ author_id: state.userId, author_name: state.userName, body, privacy });
-        if (error) { showToast("Run SQL migration first"); document.getElementById("sqlNotice").classList.remove("hidden"); return; }
-        inp.value = "";
-        showToast("Post published!");
-        await fetchLiveData();
-      } else {
-        state.posts.unshift({ id: "dp" + Date.now(), author_name: state.userName, privacy, body, created_at: new Date().toISOString(), likesCount: 0, likedByMe: false, showComments: false, comments: [] });
-        inp.value = "";
-        showToast("Post published (Preview)");
-        renderFeed();
-      }
-    });
-
-    // Boot & restore active Supabase session
     (async () => {
       try {
         const saved = localStorage.getItem("mavenia_live_theme");
